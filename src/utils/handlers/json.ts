@@ -23,17 +23,7 @@ export async function setCustomColorsFromJson(args: IHandlerArguments) {
 			return;
 		}
 
-		const res = path.includes('://')
-			? await fetch(path, { mode: 'cors', cache: 'no-cache' })
-			: await hass.fetchWithAuth(path, {
-					mode: 'cors',
-					cache: 'no-cache',
-				});
-
-		if (!res.ok)
-			throw new Error(await res.text().catch(() => `HTTP ${res.status}`));
-
-		const text = await res.text();
+		const text = await fetchJsonText(hass, path);
 
 		const isDark = getDarkMode(hass);
 		const customColors = extractVariablesFromJsonForMode(text, isDark);
@@ -47,6 +37,47 @@ export async function setCustomColorsFromJson(args: IHandlerArguments) {
 		console.error('Failed to apply custom colors from JSON:', e);
 		debugToast(String(e));
 	}
+}
+
+const FETCH_ATTEMPTS = 4;
+
+/**
+ * Fetch the custom colors file, retrying with backoff (1 s, 2 s, 4 s).
+ * On a phone the first request often runs while the app is still
+ * (re)connecting, and a single failure used to leave the custom colors
+ * missing until the helper changed. A missing file (4xx other than
+ * 408/429) is not retried.
+ */
+async function fetchJsonText(
+	hass: HassElement['hass'],
+	path: string,
+): Promise<string> {
+	let lastError: unknown;
+	for (let attempt = 0; attempt < FETCH_ATTEMPTS; attempt++) {
+		try {
+			const res = path.includes('://')
+				? await fetch(path, { mode: 'cors', cache: 'no-cache' })
+				: await hass.fetchWithAuth(path, {
+						mode: 'cors',
+						cache: 'no-cache',
+					});
+			if (res.ok) return await res.text();
+
+			lastError = new Error(await res.text().catch(() => `HTTP ${res.status}`));
+			const permanent =
+				res.status >= 400 &&
+				res.status < 500 &&
+				res.status != 408 &&
+				res.status != 429;
+			if (permanent) break;
+		} catch (e) {
+			lastError = e;
+		}
+		if (attempt < FETCH_ATTEMPTS - 1) {
+			await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
+		}
+	}
+	throw lastError;
 }
 
 function getDarkMode(hass: HassElement['hass']): boolean {

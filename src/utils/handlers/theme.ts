@@ -21,6 +21,7 @@ import {
 } from '../common';
 import { debugToast, mdLog } from '../logging';
 import { harmonize } from './harmonize';
+import { setCustomColorsFromJson } from './json';
 import { setPalette, unsetPalette } from './palettes';
 
 // import { SpecVersion } from '@material/material-color-utilities/dynamiccolor/color_spec.js';
@@ -90,6 +91,15 @@ export async function setTheme(args: IHandlerArguments) {
 				await harmonize({
 					...args,
 					...getEntityIdAndValue('harmonize', args.id),
+				});
+
+				// Custom colors are harmonized against the primary color, so they
+				// follow every theme update. This also restores them when the theme
+				// is re-applied after the app returns to the foreground; before,
+				// they were only applied once on first load.
+				await setCustomColorsFromJson({
+					targets: args.targets,
+					id: args.id,
 				});
 
 				mdLog(

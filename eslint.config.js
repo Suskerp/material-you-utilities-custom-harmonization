@@ -17,4 +17,11 @@ export default defineConfig([
 		},
 		ignores: ['node_modules/*', 'dist/*'],
 	},
+	{
+		// Release tooling runs in Node, not the browser
+		files: ['scripts/**/*.mjs'],
+		languageOptions: {
+			globals: { process: 'readonly', console: 'readonly' },
+		},
+	},
 ]);

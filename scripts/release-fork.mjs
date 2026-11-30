@@ -99,6 +99,8 @@ const notes = notesArg ?? (() => {
   try { log = git("log", "--no-merges", "--format=- %s", range); } catch { /* tag not local */ }
   return `Upstream Nerwyn/material-you-utilities ${base} + json_file custom color harmonization.\n\n${log}`.trim();
 })();
-run("gh", ["release", "create", version, "--target", sha, "--title", `${version} - custom harmonization`, "--notes", notes]);
+// Name the fork explicitly: with an `upstream` remote, gh would otherwise target upstream.
+const repo = git("remote", "get-url", "origin").replace(/^.*github\.com[:/]/, "").replace(/\.git$/, "");
+run("gh", ["release", "create", version, "--repo", repo, "--target", sha, "--title", `${version} - custom harmonization`, "--notes", notes]);
 
 console.log(`\n✓ Released ${version} (${sha.slice(0, 7)}). In HA: Marketplace → this repo → "Refresh information" to see it.`);

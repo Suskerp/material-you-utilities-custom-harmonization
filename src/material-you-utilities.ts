@@ -13,6 +13,7 @@ import {
 } from './utils/async';
 import { getEntityIdAndValue } from './utils/common';
 import { setExplicitStyles, setStyles, setTheme } from './utils/handlers';
+import { watchCustomColors } from './utils/handlers/json';
 import { mdLog } from './utils/logging';
 import { setupSubscriptions } from './utils/subscriptions';
 
@@ -143,6 +144,10 @@ async function main() {
 			}
 		}
 	});
+
+	// Keep the custom colors on the right mode and primary color when the app
+	// settles dark mode or the theme after the first pass (common on phones)
+	watchCustomColors();
 
 	funcs.push(setupSubscriptions({}));
 

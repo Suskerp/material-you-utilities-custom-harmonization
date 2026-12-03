@@ -33,10 +33,69 @@ export async function setCustomColorsFromJson(args: IHandlerArguments) {
 		}
 
 		await harmonizeCustomColors(customColors, args, targets);
+		applied = { path, isDark, primary: currentPrimary() };
 	} catch (e) {
 		console.error('Failed to apply custom colors from JSON:', e);
 		debugToast(String(e));
 	}
+}
+
+/**
+ * What the custom colors were last computed for. They depend on the mode
+ * (light or dark section of the file) and on the primary color they are
+ * harmonized against, and both are read once per application. On a phone the
+ * app often settles dark mode and the theme only after that first pass, which
+ * left the custom colors on the wrong set until the helper changed.
+ */
+let applied: { path: string; isDark: boolean; primary: string } | undefined;
+
+function currentPrimary(): string {
+	return getComputedStyle(document.documentElement)
+		.getPropertyValue('--primary-color')
+		.trim();
+}
+
+/**
+ * Re-apply the custom colors when the mode or the primary color changed since
+ * they were last applied. Cheap when nothing changed, so it can run on every
+ * theme update Home Assistant makes to the page.
+ */
+export async function refreshCustomColorsIfStale() {
+	if (!applied) return;
+	const hass = (document.querySelector('home-assistant') as HassElement)
+		?.hass;
+	if (!hass) return;
+	if (
+		getDarkMode(hass) == applied.isDark &&
+		currentPrimary() == applied.primary
+	) {
+		return;
+	}
+	await setCustomColorsFromJson({});
+}
+
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Home Assistant writes the theme (including a dark mode switch) as inline
+ * styles on <html>, so watch that attribute and the system color scheme, and
+ * re-check the custom colors shortly after either settles.
+ */
+export function watchCustomColors() {
+	const schedule = () => {
+		clearTimeout(refreshTimer);
+		refreshTimer = setTimeout(() => refreshCustomColorsIfStale(), 300);
+	};
+	new MutationObserver(schedule).observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ['style'],
+	});
+	window
+		.matchMedia?.('(prefers-color-scheme: dark)')
+		.addEventListener?.('change', schedule);
+	window.addEventListener('visibilitychange', () => {
+		if (!document.hidden) schedule();
+	});
 }
 
 const FETCH_ATTEMPTS = 4;

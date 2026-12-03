@@ -17,6 +17,11 @@ declare global {
 		detail?: any;
 	}
 
+	interface HTMLElement {
+		connectedCallback?(): void;
+		disconnectedCallback?(): void;
+	}
+
 	declare module '*.css' {
 		const classes: string;
 		export default classes;

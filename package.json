@@ -1,6 +1,6 @@
 {
 	"name": "material-you-utilities",
-	"version": "2.1.28",
+	"version": "2.2.2",
 	"description": "Material You Utilities - Material Design 3 Color Theme Generation and Component Modification",
 	"main": "dist/material-you-utilities.js",
 	"type": "module",
@@ -26,7 +26,7 @@
 	},
 	"homepage": "https://github.com/Nerwyn/material-you-utilities#readme",
 	"dependencies": {
-		"@material/material-color-utilities": "npm:@ktibow/material-color-utilities-nightly@^0.4.1772748028000",
+		"@material/material-color-utilities": "npm:@poupe/material-color-utilities@^0.4.1",
 		"disk-color-picker": "^0.2.3",
 		"lit": "^3.3.3"
 	},
@@ -39,8 +39,8 @@
 		"@typescript-eslint/parser": "^8.66.0",
 		"css-loader": "^7.1.5",
 		"eslint": "^10.14.0",
-		"eslint-config-prettier": "^6.15.0",
-		"eslint-plugin-prettier": "^2.7.0",
+		"eslint-config-prettier": "^10.1.8",
+		"eslint-plugin-prettier": "^5.5.7",
 		"home-assistant-js-websocket": "^9.8.1",
 		"lint-staged": "^17.6.0",
 		"minify-html-literals-loader": "^1.1.1",
@@ -50,5 +50,8 @@
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.72.1",
 		"typescript-plugin-css-modules": "^5.3.0"
+	},
+	"allowScripts": {
+		"@parcel/watcher@2.6.0": true
 	}
 }

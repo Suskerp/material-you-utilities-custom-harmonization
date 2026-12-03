@@ -2,6 +2,7 @@ import haAssistChip from './ha-assist-chip.css';
 import haBottomSheet from './ha-bottom-sheet.css';
 import haButtonToggleGroup from './ha-button-toggle-group.css';
 import haButton from './ha-button.css';
+import haCameraPlayer from './ha-camera-player.css';
 import haCardElevated from './ha-card-elevated.css';
 import haCardFilled from './ha-card-filled.css';
 import haCardOutlined from './ha-card-outlined.css';
@@ -17,13 +18,10 @@ import haDrawer from './ha-drawer.css';
 import haDropdownItem from './ha-dropdown-item.css';
 import haDropdown from './ha-dropdown.css';
 import haGridLayoutSlider from './ha-grid-layout-slider.css';
+import haIconButtonGroup from './ha-icon-button-group.css';
 import haIconButton from './ha-icon-button.css';
 import haInputChip from './ha-input-chip.css';
-import haListItem from './ha-list-item.css';
 import haMarkdown from './ha-markdown.css';
-import haMdDialog from './ha-md-dialog.css';
-import haMdListItem from './ha-md-list-item.css';
-import haMdMenuItem from './ha-md-menu-item.css';
 import haMediaPlayerBrowse from './ha-media-player-browse.css';
 import haMenuButton from './ha-menu-button.css';
 import haPickerComboBox from './ha-picker-combo-box.css';
@@ -67,23 +65,22 @@ export const implicitElements: Record<string, string> = {
 	'ha-button': haButton,
 	'ha-button-toggle-group': haButtonToggleGroup,
 	'ha-bottom-sheet': haBottomSheet,
+	'ha-camera-player': haCameraPlayer,
 	'ha-card': haCard,
 	'ha-config-info': haConfigInfo,
 	'ha-config-navigation-list': haConfigNavigationList,
 	'ha-config-section-updates': haConfigSectionUpdates,
 	'ha-dialog': haDialog,
-	'ha-md-dialog': haMdDialog,
 	'ha-dialog-header': haDialogHeader,
 	'ha-dropdown': haDropdown,
 	'ha-dropdown-item': haDropdownItem,
 	'ha-grid-layout-slider': haGridLayoutSlider,
 	'ha-icon-button': haIconButton,
+	'ha-icon-button-group': haIconButtonGroup,
 	'ha-input-chip': haInputChip,
-	'ha-list-item': haListItem,
+	'ha-list-selectable-virtualized': haPickerComboBox, // Appears within ha-picker-combo-box
 	'ha-markdown': haMarkdown,
 	'ha-media-player-browse': haMediaPlayerBrowse,
-	'ha-md-list-item': haMdListItem,
-	'ha-md-menu-item': haMdMenuItem,
 	'ha-menu-button': haMenuButton,
 	'ha-picker-combo-box': haPickerComboBox,
 	'ha-radio-option': haRadioOption,
@@ -92,7 +89,6 @@ export const implicitElements: Record<string, string> = {
 	'ha-settings-row': haSettingsRow,
 	'ha-sidebar': haSidebar,
 	'ha-slider': haSlider,
-	'md-slider': haSlider,
 	'ha-switch': haSwitch,
 	'ha-top-app-bar-fixed': haTopAppBarFixed,
 	'ha-toast': haToast,

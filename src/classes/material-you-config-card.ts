@@ -1,9 +1,11 @@
 import { css, html, LitElement, TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { schemes } from '../models/constants/colors';
 import { inputs, services } from '../models/constants/inputs';
 import { THEME, THEME_NAME, THEME_TOKEN } from '../models/constants/theme';
 import { HomeAssistant } from '../models/interfaces';
 import { InputField } from '../models/interfaces/Input';
+import { SpecVersion } from '../models/interfaces/Scheme';
 import { getEntityId, getEntityIdAndValue } from '../utils/common';
 import { applyStyleTag, buildStylesString } from '../utils/handlers';
 import { showToast } from '../utils/logging';
@@ -17,7 +19,7 @@ import {
 } from '../utils/panel';
 import { setupSubscriptions } from '../utils/subscriptions';
 if (!customElements.get('disk-color-picker')) {
-	// HACS install causes this module to be defined twice, this squashes the error
+	// Marketplace install causes this module to be defined twice, this squashes the error
 	// eslint-disable-next-line @typescript-eslint/no-require-imports
 	require('disk-color-picker');
 }
@@ -184,6 +186,25 @@ export class MaterialYouConfigCard extends LitElement {
 		}
 
 		await this.hass.callService(domain, service, data);
+
+		// Fix spec if no longer valid for scheme
+		if (field == 'scheme') {
+			const validSpecVersions = schemes.find(
+				(s) => s.value == value,
+			)?.spec_versions;
+			const spec = getEntityIdAndValue('spec', this.dataId);
+			if (!validSpecVersions?.includes(spec.value as SpecVersion)) {
+				this.hass.callService(
+					inputs.spec.domain,
+					services[inputs.spec.domain],
+					{
+						entity_id: spec.entityId,
+						option: validSpecVersions?.[0],
+					},
+				);
+			}
+		}
+
 		this.requestUpdate();
 	}
 
@@ -196,6 +217,7 @@ export class MaterialYouConfigCard extends LitElement {
 		// https://github.com/home-assistant/frontend/tree/dev/src/components/ha-selector
 		// https://github.com/home-assistant/frontend/blob/dev/src/data/selector.ts
 
+		const selectorType = Object.keys(selector)[0];
 		const entityId = getEntityId(field, this.dataId);
 		const state = this.hass.states[entityId]?.state;
 		let value: string | number | number[] | boolean;
@@ -220,6 +242,7 @@ export class MaterialYouConfigCard extends LitElement {
 			.placeholder=${placeholder}
 			.required=${false}
 			field="${field}"
+			data-selector="${selectorType}"
 			@value-changed=${this.handleSelectorChange}
 		></ha-selector>`;
 	}
@@ -320,7 +343,7 @@ export class MaterialYouConfigCard extends LitElement {
 		}
 
 		let value: string | number | boolean = this.hass.states[entityId]?.state;
-		const config = inputs[field].card.config;
+		let config = inputs[field].card.config;
 		if (inputs[field].domain == 'input_number') {
 			config.min =
 				this.hass.states[entityId]?.attributes?.min ??
@@ -335,7 +358,7 @@ export class MaterialYouConfigCard extends LitElement {
 			value = value == 'on';
 		}
 
-		let extra: TemplateResult;
+		let extra: TemplateResult = html``;
 		switch (field) {
 			case 'base_color': {
 				let timeout: ReturnType<typeof setTimeout>;
@@ -387,8 +410,17 @@ export class MaterialYouConfigCard extends LitElement {
 					)}
 				</div>`;
 				break;
+			case 'spec': {
+				config = structuredClone(config); // Fixes HA use of memoize-one not detecting selector config change
+				const currentScheme = getEntityIdAndValue('scheme', this.dataId)?.value;
+				const validSpecVersions = schemes.find((s) => s.value == currentScheme)
+					?.spec_versions as string[];
+				(
+					config as Record<string, Record<string, string[]>>
+				).button_toggle.options = validSpecVersions;
+				break;
+			}
 			default:
-				extra = html``;
 				break;
 		}
 
@@ -644,6 +676,9 @@ export class MaterialYouConfigCard extends LitElement {
 
 			ha-selector {
 				width: 100%;
+			}
+			ha-selector[data-selector='boolean'] {
+				height: 32px;
 			}
 			.row {
 				display: flex;

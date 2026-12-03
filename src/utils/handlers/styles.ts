@@ -1,16 +1,19 @@
 import { elements, implicitElements } from '../../css';
 import { THEME_NAME, THEME_TOKEN } from '../../models/constants/theme';
 import { HassElement } from '../../models/interfaces';
+import { IHandlerArguments } from '../../models/interfaces/Input';
 import {
 	getHomeAssistantMainAsync,
 	handleWhenReady,
 	querySelectorAsync,
 } from '../async';
 import { getEntityIdAndValue } from '../common';
+import { mdLog } from '../logging';
 
-// Theme check variables
 let theme = '';
-let shouldSetStyles = false;
+let stylesDisabled: boolean | undefined;
+const styledElements = new Set<HTMLElement>();
+const definedElements = new Set<string>();
 
 /**
  * Check if theme is a "Material You" variant and set should set styles flag
@@ -21,9 +24,10 @@ function checkTheme() {
 			?.hass;
 		theme = hass?.themes?.theme;
 		if (theme) {
-			shouldSetStyles =
+			stylesDisabled = !(
 				theme.includes(THEME_NAME) &&
-				getEntityIdAndValue('styles').value == 'on';
+				getEntityIdAndValue('styles').value == 'on'
+			);
 		}
 	}
 }
@@ -104,8 +108,10 @@ function applyStylesToShadowRoot(
 	element: HTMLElement,
 ) {
 	checkTheme();
-	if (shouldSetStyles && element.shadowRoot) {
-		const sheet = new target.CSSStyleSheet();
+	if (element.shadowRoot && !hasStyles(element)) {
+		const sheet = new target.CSSStyleSheet({
+			disabled: stylesDisabled,
+		});
 		const styles = loadStyles(
 			elements[element.nodeName.toLowerCase()] || elements['hui-card'],
 		);
@@ -116,6 +122,55 @@ function applyStylesToShadowRoot(
 	}
 }
 
+/**
+ * Toggle injected theme styles on custom elements
+ * @param {HTMLElement} element
+ * @param {boolean} disabled
+ */
+export function toggleShadowRootStyles(
+	element: HTMLElement,
+	disabled?: boolean,
+) {
+	const sheet = element.shadowRoot?.adoptedStyleSheets.find(
+		(s) => s.title == THEME_TOKEN,
+	);
+	if (!sheet) {
+		return;
+	}
+	if (disabled == undefined) {
+		sheet.disabled = !sheet.disabled;
+		return;
+	}
+	sheet.disabled = disabled;
+}
+
+/**
+ * Toggle injected theme styles for all elements
+ * @param {IHandlerArguments} args
+ */
+export async function toggleStyles(args: IHandlerArguments) {
+	if (args.targets?.some((target) => target.nodeName.includes('CONFIG-CARD'))) {
+		return;
+	}
+	stylesDisabled = args.value != 'on';
+	const elements = Array.from(styledElements);
+	elements.forEach(async (element) => {
+		toggleShadowRootStyles(element, stylesDisabled);
+	});
+	const html = document.querySelector('html') as HTMLElement;
+	mdLog(
+		html,
+		`Style upgrades ${stylesDisabled ? 'disabled' : 'enabled'}.`,
+		true,
+	);
+}
+
+/**
+ * Apply styles using a style tag
+ * @param {HTMLElement | ShadowRoot} target
+ * @param {string} id attribute for style tag
+ * @param {string} styles CSS converted to string
+ */
 export function applyStyleTag(
 	target: HTMLElement | ShadowRoot,
 	id: string,
@@ -126,6 +181,7 @@ export function applyStyleTag(
 	if (!style) {
 		style = document.createElement('style');
 		style.id = id;
+		style.className = THEME_TOKEN;
 		target.appendChild(style);
 	}
 	style.textContent = styles;
@@ -195,8 +251,6 @@ function applyStylesOnTimeout(target: typeof globalThis, element: HTMLElement) {
 	);
 }
 
-const definedElements = new Set<string>();
-
 /**
  * Modify targets custom element registry define function to intercept constructors to use custom styles
  * Style are redundantly added in multiple places to ensure speed and consistency
@@ -221,6 +275,17 @@ export async function setStyles(target: typeof globalThis) {
 					// Most coverage
 					applyStylesOnTimeout(target, this);
 				}
+
+				connectedCallback() {
+					super.connectedCallback?.();
+					styledElements.add(this);
+					toggleShadowRootStyles(this, stylesDisabled);
+				}
+
+				disconnectedCallback() {
+					super.disconnectedCallback?.();
+					styledElements.delete(this);
+				}
 			}
 
 			constructor = PatchedElement;
@@ -231,10 +296,13 @@ export async function setStyles(target: typeof globalThis) {
 	};
 
 	// Update already defined element constructors
-	for (const element in implicitElements) {
+	Object.keys(implicitElements).forEach(async (element) => {
 		target.customElements.whenDefined(element).then((cls) => {
 			if (!definedElements.has(element)) {
 				const updated = cls.prototype.updated;
+				const connectedCallback = cls.prototype.connectedCallback;
+				const disconnectedCallback = cls.prototype.disconnectedCallback;
+
 				class PatchedElement extends cls {
 					updated(args: unknown) {
 						updated?.call(this, args);
@@ -247,12 +315,27 @@ export async function setStyles(target: typeof globalThis) {
 							applyStylesOnTimeout(target, this);
 						}
 					}
+
+					connectedCallback() {
+						connectedCallback?.call(this);
+						styledElements.add(this);
+						toggleShadowRootStyles(this, stylesDisabled);
+					}
+
+					disconnectedCallback() {
+						disconnectedCallback?.call(this);
+						styledElements.delete(this);
+					}
 				}
 
 				cls.prototype.updated = PatchedElement.prototype.updated;
+				cls.prototype.connectedCallback =
+					PatchedElement.prototype.connectedCallback;
+				cls.prototype.disconnectedCallback =
+					PatchedElement.prototype.disconnectedCallback;
 			}
 		});
-	}
+	});
 }
 
 /**
@@ -261,21 +344,21 @@ export async function setStyles(target: typeof globalThis) {
 export async function setExplicitStyles() {
 	handleWhenReady(
 		async () => {
-			if (shouldSetStyles) {
-				const haMain = await getHomeAssistantMainAsync();
-				const ha = await querySelectorAsync(document, 'home-assistant');
-				const haDrawer = await querySelectorAsync(
-					haMain.shadowRoot as ShadowRoot,
-					'ha-drawer',
-				);
-				applyStylesToShadowRoot(window, ha);
-				applyStylesToShadowRoot(window, haMain);
-				applyStylesToShadowRoot(window, haDrawer);
-			}
+			const haMain = await getHomeAssistantMainAsync();
+			const ha = await querySelectorAsync(document, 'home-assistant');
+			const haDrawer = await querySelectorAsync(
+				haMain.shadowRoot as ShadowRoot,
+				'ha-drawer',
+			);
+
+			const elements = [ha, haMain, haDrawer];
+			elements.forEach(async (element) => {
+				applyStylesToShadowRoot(window, element);
+				styledElements.add(element);
+			});
 		},
 		() => {
-			checkTheme();
-			return Boolean(theme);
+			return stylesDisabled != undefined;
 		},
 	);
 }

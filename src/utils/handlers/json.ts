@@ -11,6 +11,7 @@ export async function setCustomColorsFromJson(args: IHandlerArguments) {
 	try {
 		if (!isThemeValid()) {
 			await unsetCustomColors(args);
+			applied = undefined;
 			return;
 		}
 
@@ -20,21 +21,23 @@ export async function setCustomColorsFromJson(args: IHandlerArguments) {
 			getEntityIdAndValue('json_file', args.id).value) as string;
 		if (!path) {
 			await unsetCustomColors(args);
+			applied = { path: '', isDark: getDarkMode(hass), primary: '' };
 			return;
 		}
 
 		const text = await fetchJsonText(hass, path);
 
+		// Read the mode after the fetch: it may have settled while waiting
 		const isDark = getDarkMode(hass);
 		const customColors = extractVariablesFromJsonForMode(text, isDark);
 		if (!Object.keys(customColors).length) {
 			await unsetCustomColors(args);
-			return;
+		} else {
+			await harmonizeCustomColors(customColors, args, targets);
 		}
-
-		await harmonizeCustomColors(customColors, args, targets);
 		applied = { path, isDark, primary: currentPrimary() };
 	} catch (e) {
+		applied = undefined;
 		console.error('Failed to apply custom colors from JSON:', e);
 		debugToast(String(e));
 	}
@@ -43,9 +46,8 @@ export async function setCustomColorsFromJson(args: IHandlerArguments) {
 /**
  * What the custom colors were last computed for. They depend on the mode
  * (light or dark section of the file) and on the primary color they are
- * harmonized against, and both are read once per application. On a phone the
- * app often settles dark mode and the theme only after that first pass, which
- * left the custom colors on the wrong set until the helper changed.
+ * harmonized against, and both are read once per application. Unset while
+ * nothing was applied successfully, so a failed load is tried again.
  */
 let applied: { path: string; isDark: boolean; primary: string } | undefined;
 
@@ -56,46 +58,27 @@ function currentPrimary(): string {
 }
 
 /**
- * Re-apply the custom colors when the mode or the primary color changed since
- * they were last applied. Cheap when nothing changed, so it can run on every
- * theme update Home Assistant makes to the page.
+ * Re-apply the custom colors when the file, the mode or the primary color
+ * changed since they were last applied, or when they never loaded. Cheap when
+ * nothing changed, so it can run on every theme update Home Assistant makes
+ * to the page, including a live switch between light and dark.
  */
-export async function refreshCustomColorsIfStale() {
-	if (!applied) return;
+export async function refreshCustomColors() {
 	const hass = (document.querySelector('home-assistant') as HassElement)
 		?.hass;
-	if (!hass) return;
-	if (
-		getDarkMode(hass) == applied.isDark &&
-		currentPrimary() == applied.primary
-	) {
-		return;
+	if (!hass?.themes || !isThemeValid()) return;
+
+	const path = getEntityIdAndValue('json_file').value as string;
+	if (applied && applied.path == path) {
+		if (!path) return;
+		if (
+			getDarkMode(hass) == applied.isDark &&
+			currentPrimary() == applied.primary
+		) {
+			return;
+		}
 	}
 	await setCustomColorsFromJson({});
-}
-
-let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-
-/**
- * Home Assistant writes the theme (including a dark mode switch) as inline
- * styles on <html>, so watch that attribute and the system color scheme, and
- * re-check the custom colors shortly after either settles.
- */
-export function watchCustomColors() {
-	const schedule = () => {
-		clearTimeout(refreshTimer);
-		refreshTimer = setTimeout(() => refreshCustomColorsIfStale(), 300);
-	};
-	new MutationObserver(schedule).observe(document.documentElement, {
-		attributes: true,
-		attributeFilter: ['style'],
-	});
-	window
-		.matchMedia?.('(prefers-color-scheme: dark)')
-		.addEventListener?.('change', schedule);
-	window.addEventListener('visibilitychange', () => {
-		if (!document.hidden) schedule();
-	});
 }
 
 const FETCH_ATTEMPTS = 4;

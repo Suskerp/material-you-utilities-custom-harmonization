@@ -13,7 +13,7 @@ import {
 } from './utils/async';
 import { getEntityIdAndValue } from './utils/common';
 import { setExplicitStyles, setStyles, setTheme } from './utils/handlers';
-import { watchCustomColors } from './utils/handlers/json';
+import { reconcile, watchSettle } from './utils/handlers/settle';
 import { mdLog } from './utils/logging';
 import { setupSubscriptions } from './utils/subscriptions';
 
@@ -79,51 +79,9 @@ async function main() {
 		let theme = '';
 
 		handleWhenReady(
-			async () => {
-				if (theme.includes(THEME_NAME)) {
-					const html = await querySelectorAsync(document, 'html');
-					const args = { targets: [html] };
-					const fields: InputField[] = [
-						'image_url',
-						'base_color',
-						'card_type',
-						'css_file',
-						'json_file',
-						'appbar',
-						'appbar_title',
-						'navbar',
-						'navbar_labels',
-						'navrail_labels',
-					];
-					for (const field of fields) {
-						await inputs[field].handler({
-							...args,
-							...getEntityIdAndValue(field),
-						});
-					}
-
-					// Fix html background color
-					const fixBackgroundColor = () => {
-						html.style.setProperty(
-							'background-color',
-							'var(--md-sys-color-surface)',
-						);
-					};
-					fixBackgroundColor();
-					const observe = () => {
-						observer.observe(html, {
-							attributes: true,
-							attributeFilter: ['style'],
-						});
-					};
-					const observer = new MutationObserver(() => {
-						observer.disconnect();
-						fixBackgroundColor();
-						observe();
-					});
-					observe();
-				}
-			},
+			// Applies everything, and again whenever the theme, the user or an
+			// input turns out to have settled after this first pass
+			async () => reconcile(),
 			async () => {
 				const hass = (await getHomeAssistantMainAsync()).hass;
 				theme = hass?.themes?.theme;
@@ -145,9 +103,10 @@ async function main() {
 		}
 	});
 
-	// Keep the custom colors on the right mode and primary color when the app
-	// settles dark mode or the theme after the first pass (common on phones)
-	watchCustomColors();
+	// Keep the theme and custom colors right when the app settles the user,
+	// the theme or dark mode after the first pass (common on phones), and on
+	// a live theme or dark mode switch
+	watchSettle();
 
 	funcs.push(setupSubscriptions({}));
 

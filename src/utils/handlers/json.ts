@@ -25,22 +25,87 @@ export async function setCustomColorsFromJson(args: IHandlerArguments) {
 			return;
 		}
 
-		const text = await fetchJsonText(hass, path);
-
-		// Read the mode after the fetch: it may have settled while waiting
-		const isDark = getDarkMode(hass);
-		const customColors = extractVariablesFromJsonForMode(text, isDark);
-		if (!Object.keys(customColors).length) {
-			await unsetCustomColors(args);
-		} else {
-			await harmonizeCustomColors(customColors, args, targets);
+		// The last known file at once, so the colors never wait for the network
+		// and nothing that awaits this can get stuck on a request that hangs.
+		const known = readStored(path);
+		if (known != undefined) {
+			await applyText(known, path, args, targets);
 		}
-		applied = { path, isDark, primary: currentPrimary() };
+		loadJsonText(hass, path)
+			.then(async (text) => {
+				if (text == known && applied?.path == path) return;
+				// The helper may point to another file by now
+				if (getEntityIdAndValue('json_file', args.id).value != path) return;
+				await applyText(text, path, args, targets);
+			})
+			.catch((e) => {
+				if (known == undefined) applied = undefined;
+				console.error('Failed to load custom colors from JSON:', e);
+				debugToast(String(e));
+			});
 	} catch (e) {
 		applied = undefined;
 		console.error('Failed to apply custom colors from JSON:', e);
 		debugToast(String(e));
 	}
+}
+
+async function applyText(
+	text: string,
+	path: string,
+	args: IHandlerArguments,
+	targets: HTMLElement[],
+) {
+	const hass = (document.querySelector('home-assistant') as HassElement).hass;
+	// Read the mode now: it may have settled while the file was loading
+	const isDark = getDarkMode(hass);
+	const customColors = extractVariablesFromJsonForMode(text, isDark);
+	if (!Object.keys(customColors).length) {
+		await unsetCustomColors(args);
+	} else {
+		await harmonizeCustomColors(customColors, args, targets);
+	}
+	applied = { path, isDark, primary: currentPrimary() };
+}
+
+const STORAGE_KEY = 'material-you-custom-colors';
+
+/** The file as it was last loaded on this device. */
+function readStored(path: string): string | undefined {
+	try {
+		const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+		return stored?.path == path ? stored.text : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function writeStored(path: string, text: string) {
+	try {
+		localStorage.setItem(STORAGE_KEY, JSON.stringify({ path, text }));
+	} catch {
+		// Storage full or blocked: the colors then wait for the file again
+	}
+}
+
+const loading = new Map<string, Promise<string>>();
+
+/** Load the file, one request at a time however many callers want it. */
+function loadJsonText(
+	hass: HassElement['hass'],
+	path: string,
+): Promise<string> {
+	let request = loading.get(path);
+	if (!request) {
+		request = fetchJsonText(hass, path)
+			.then((text) => {
+				writeStored(path, text);
+				return text;
+			})
+			.finally(() => loading.delete(path));
+		loading.set(path, request);
+	}
+	return request;
 }
 
 /**
@@ -64,8 +129,7 @@ function currentPrimary(): string {
  * to the page, including a live switch between light and dark.
  */
 export async function refreshCustomColors() {
-	const hass = (document.querySelector('home-assistant') as HassElement)
-		?.hass;
+	const hass = (document.querySelector('home-assistant') as HassElement)?.hass;
 	if (!hass?.themes || !isThemeValid()) return;
 
 	const path = getEntityIdAndValue('json_file').value as string;
@@ -82,6 +146,44 @@ export async function refreshCustomColors() {
 }
 
 const FETCH_ATTEMPTS = 4;
+const FETCH_TIMEOUT = 8000;
+
+/**
+ * One request, given up after FETCH_TIMEOUT. A phone that is waking up can
+ * leave a request (or the token refresh fetchWithAuth waits for) pending
+ * forever. Files under /local and /hacsfiles are public, so those skip the
+ * token altogether.
+ */
+async function fetchWithTimeout(
+	hass: HassElement['hass'],
+	path: string,
+): Promise<{ ok: boolean; status: number; text: string }> {
+	const controller = new AbortController();
+	const init: RequestInit = {
+		mode: 'cors',
+		cache: 'no-cache',
+		signal: controller.signal,
+	};
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	try {
+		return await Promise.race([
+			(async () => {
+				const res = /:\/\/|^\/(local|hacsfiles)\//.test(path)
+					? await fetch(path, init)
+					: await hass.fetchWithAuth(path, init);
+				return { ok: res.ok, status: res.status, text: await res.text() };
+			})(),
+			new Promise<never>((_, reject) => {
+				timer = setTimeout(() => {
+					reject(new Error(`Timeout loading ${path}`));
+					controller.abort();
+				}, FETCH_TIMEOUT);
+			}),
+		]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
 
 /**
  * Fetch the custom colors file, retrying with backoff (1 s, 2 s, 4 s).
@@ -97,15 +199,10 @@ async function fetchJsonText(
 	let lastError: unknown;
 	for (let attempt = 0; attempt < FETCH_ATTEMPTS; attempt++) {
 		try {
-			const res = path.includes('://')
-				? await fetch(path, { mode: 'cors', cache: 'no-cache' })
-				: await hass.fetchWithAuth(path, {
-						mode: 'cors',
-						cache: 'no-cache',
-					});
-			if (res.ok) return await res.text();
+			const res = await fetchWithTimeout(hass, path);
+			if (res.ok) return res.text;
 
-			lastError = new Error(await res.text().catch(() => `HTTP ${res.status}`));
+			lastError = new Error(res.text || `HTTP ${res.status}`);
 			const permanent =
 				res.status >= 400 &&
 				res.status < 500 &&

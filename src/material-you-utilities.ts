@@ -15,6 +15,7 @@ import { getEntityIdAndValue } from './utils/common';
 import { setExplicitStyles, setStyles, setTheme } from './utils/handlers';
 import { reconcile, watchSettle } from './utils/handlers/settle';
 import { mdLog } from './utils/logging';
+import { preloadMateria } from './utils/preload';
 import { setupSubscriptions } from './utils/subscriptions';
 
 async function main() {
@@ -22,6 +23,7 @@ async function main() {
 		return;
 	}
 	window.MaterialYouInit = true;
+	preloadMateria();
 
 	const funcs = [];
 

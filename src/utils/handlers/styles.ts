@@ -360,5 +360,6 @@ export async function setExplicitStyles() {
 		() => {
 			return stylesDisabled != undefined;
 		},
+		Infinity,
 	);
 }

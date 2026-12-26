@@ -89,6 +89,7 @@ async function main() {
 				theme = hass?.themes?.theme;
 				return Boolean(theme);
 			},
+			Infinity,
 		);
 	};
 	funcs.push(setOnFirstLoad());
@@ -133,6 +134,7 @@ async function main() {
 				const userId = hass.user?.id;
 				return hass.connection.connected && Boolean(userId);
 			},
+			Infinity,
 		);
 	};
 	funcs.push(setupThemeChangeSubscriptions());

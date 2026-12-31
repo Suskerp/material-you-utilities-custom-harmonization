@@ -60,6 +60,8 @@ Once Home Assistant has finished restarting, you should see the upgraded Materia
 
 ## Updating and Troubleshooting
 
+From version 2.2.7.1, the module checks for a new version each time a page opens, and uses it from the next page load. You do not need a version number in the URL. When you update from an older version, clear the app or browser cache once on each device.
+
 While this module should be automatically updated through the Marketplace after initial installation, you may run into issues with updates not loading due to sticky cache issues. [**See this thread**](https://github.com/Nerwyn/material-you-utilities/discussions/12) for troubleshooting steps, help, and discussion.
 
 # The Configuration Panel

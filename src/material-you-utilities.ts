@@ -17,6 +17,7 @@ import { reconcile, watchSettle } from './utils/handlers/settle';
 import { registerIconSets } from './utils/icons';
 import { mdLog } from './utils/logging';
 import { preloadMateria } from './utils/preload';
+import { refreshCachedScript } from './utils/refresh';
 import { setupSubscriptions } from './utils/subscriptions';
 
 async function main() {
@@ -26,6 +27,8 @@ async function main() {
 	window.MaterialYouInit = true;
 	registerIconSets();
 	preloadMateria();
+	// Not during the page load: the page load does not need the answer
+	setTimeout(refreshCachedScript, 5000);
 
 	const funcs = [];
 

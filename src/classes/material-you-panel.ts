@@ -5,7 +5,6 @@ import { HomeAssistant } from '../models/interfaces';
 import './material-you-config-card';
 
 import { THEME, THEME_NAME } from '../models/constants/theme';
-import { getEntityIdAndValue } from '../utils/common';
 import {
 	buildAlertBox,
 	createLabelRegistryEntry,
@@ -79,16 +78,6 @@ export class MaterialYouPanel extends LitElement {
 		this.darkModeIndex += 1;
 		if (this.darkModeIndex > this.darkModes.length - 1) {
 			this.darkModeIndex = 0;
-		}
-
-		// The Mode input wins over the profile, so change the input when it is in use
-		const mode = getEntityIdAndValue('mode');
-		if (mode.entityId && mode.value != 'profile') {
-			this.hass.callService('input_select', 'select_option', {
-				entity_id: mode.entityId,
-				option: this.darkModes[this.darkModeIndex],
-			});
-			return;
 		}
 
 		const dark = {
@@ -294,13 +283,8 @@ export class MaterialYouPanel extends LitElement {
 	}
 
 	firstUpdated() {
-		const mode = String(getEntityIdAndValue('mode').value);
 		this.darkModeIndex = this.darkModes.indexOf(
-			this.darkModes.includes(mode)
-				? mode
-				: this.hass.themes.darkMode
-					? 'dark'
-					: 'light',
+			this.hass.themes.darkMode ? 'dark' : 'light',
 		);
 	}
 

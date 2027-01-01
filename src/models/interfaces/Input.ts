@@ -5,7 +5,6 @@ export type InputDomain =
 
 export type InputField =
 	| 'base_color'
-	| 'mode'
 	| 'scheme'
 	| 'spec'
 	| 'platform'
@@ -62,8 +61,6 @@ export interface IInputInfo {
 		config: Record<string, unknown>;
 	};
 	handler: Handler;
-	/** Home Assistant stores this per user, so a device has no value of its own. */
-	userOnly?: boolean;
 }
 
 export interface ISubscription {

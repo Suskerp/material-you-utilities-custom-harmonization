@@ -38,15 +38,6 @@ export class MaterialYouConfigCard extends LitElement {
 
 	unsubscribers: (() => Promise<void>)[] = [];
 
-	/** The inputs that this card can set: a device has no user-only inputs. */
-	get fields(): InputField[] {
-		const isDevice =
-			this.dataId && this.dataId != this.hass.user?.id && !this.personEntityId;
-		return (Object.keys(inputs) as InputField[]).filter(
-			(field) => !(isDevice && inputs[field].userOnly),
-		);
-	}
-
 	async handleDeleteHelpers(_e: MouseEvent) {
 		if (
 			!(await handleConfirmation(this, {
@@ -97,7 +88,7 @@ export class MaterialYouConfigCard extends LitElement {
 			name = ` ${this.hass.states[this.personEntityId ?? '']?.attributes?.friendly_name ?? this.personEntityId ?? this.dataId}`;
 		}
 
-		for (const field of this.fields) {
+		for (const field in inputs) {
 			const entityId = getEntityId(field as InputField, this.dataId);
 			if (!this.hass.states[entityId]) {
 				const id = entityId.split('.')[1];
@@ -480,9 +471,10 @@ export class MaterialYouConfigCard extends LitElement {
 				this.dataId;
 		}
 
-		let rowNames = this.fields.filter(
-			(field) => inputs[field].card.tabBarIndex == this.tabBarIndex,
-		);
+		let rowNames = Object.keys(inputs).filter(
+			(field) =>
+				inputs[field as InputField].card.tabBarIndex == this.tabBarIndex,
+		) as InputField[];
 
 		const conditionalRows: [InputField, InputField, string | number][] = [
 			['spec', 'platform', '2025'],

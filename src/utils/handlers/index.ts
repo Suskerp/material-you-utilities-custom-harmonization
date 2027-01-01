@@ -8,7 +8,6 @@ export * from './cards';
 export * from './css';
 export * from './harmonize';
 export * from './image';
-export * from './mode';
 export * from './navbar';
 export * from './navbarLabels';
 export * from './navrailLabels';

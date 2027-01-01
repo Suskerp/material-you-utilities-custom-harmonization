@@ -8,7 +8,6 @@ import { refreshCustomColors } from './json';
 
 /** Everything the page-level theme is built from, in application order. */
 const FIELDS: InputField[] = [
-	'mode',
 	'image_url',
 	'base_color',
 	'card_type',
@@ -31,7 +30,8 @@ const EXTRA_KEY_FIELDS: InputField[] = [
 ];
 
 function getHass(): HassElement['hass'] | undefined {
-	return (document.querySelector('home-assistant') as HassElement | null)?.hass;
+	return (document.querySelector('home-assistant') as HassElement | null)
+		?.hass;
 }
 
 /**
@@ -163,13 +163,7 @@ export function watchSettle() {
 	});
 	window.addEventListener('pageshow', schedule);
 	window.addEventListener('online', schedule);
-	window.addEventListener('connection-status', () => {
-		schedule();
-		// The states arrive some time after the connection is back
-		for (const ms of [1000, 3000, 8000]) {
-			setTimeout(() => reconcile(), ms);
-		}
-	});
+	window.addEventListener('connection-status', schedule);
 
 	for (const ms of [250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 60000]) {
 		setTimeout(() => reconcile(), ms);

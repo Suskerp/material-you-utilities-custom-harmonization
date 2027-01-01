@@ -130,6 +130,30 @@ actions:
       entity_id: input_text.material_you_base_color
 ```
 
+#### Mode
+
+This input sets light or dark mode for all devices of a user. The options are:
+
+- `profile`: the mode in the Home Assistant user profile. This is the default.
+- `auto`: the same mode as the device.
+- `light`
+- `dark`
+
+An automation can change the input, for example to use dark mode after sunset:
+
+```yaml
+triggers:
+  - trigger: sun.sunset
+actions:
+  - action: input_select.select_option
+    target:
+      entity_id: input_select.material_you_mode_<user ID>
+    data:
+      option: dark
+```
+
+An open page changes immediately. A closed page gets the new mode when it opens. A device has no Mode input of its own. With `auto`, `light` or `dark`, the input replaces the mode in the user profile each time a page opens.
+
 #### Contrast Level
 
 The contrast level is a number from -1 to 1 which defines how much colors in the theme will differ and how bright they are.
@@ -217,7 +241,7 @@ Similar to base color from source image, changing the CSS file contents is not e
 
 ## Theme Mode FAB
 
-For your convenience, you can click on the floating action button on the bottom right of the configuration panel to switch to Material You theme and between light, dark, and auto modes for the current device.
+For your convenience, you can click on the floating action button on the bottom right of the configuration panel to switch to Material You theme and between light, dark, and auto modes. When the [Mode](#mode) input is in use, the button changes that input.
 
 # Material Design 3 Components
 

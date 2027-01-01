@@ -7,6 +7,7 @@ import {
 	setBaseColorFromImage,
 	setCardType,
 	setCSSFromFile,
+	setMode,
 	setTheme,
 	showAppbarTitle,
 	toggleStyles,
@@ -39,6 +40,36 @@ It usually does not appear in the theme itself`,
 		},
 		card: { config: { text: {} }, tabBarIndex: 0 },
 		handler: setTheme,
+	},
+	mode: {
+		domain: 'input_select',
+		default: 'profile',
+		name: 'Mode',
+		description: `Light or dark mode, for all devices of the user
+Profile - The mode in the user profile
+Auto - Same as the device`,
+		init: {
+			config: {
+				icon: 'mdi:theme-light-dark',
+				options: ['profile', 'auto', 'light', 'dark'],
+			},
+		},
+		card: {
+			config: {
+				select: {
+					mode: 'dropdown',
+					options: [
+						{ value: 'profile', label: 'Profile' },
+						{ value: 'auto', label: 'Auto' },
+						{ value: 'light', label: 'Light' },
+						{ value: 'dark', label: 'Dark' },
+					],
+				},
+			},
+			tabBarIndex: 0,
+		},
+		handler: setMode,
+		userOnly: true,
 	},
 	contrast: {
 		domain: 'input_number',

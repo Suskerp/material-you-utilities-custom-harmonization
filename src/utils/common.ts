@@ -55,7 +55,9 @@ export function getEntityIdAndValue(
 
 	const ids = [
 		id,
-		window.browser_mod?.browserID?.replace(/-/g, '_'),
+		inputs[field].userOnly
+			? undefined
+			: window.browser_mod?.browserID?.replace(/-/g, '_'),
 		hass.user?.id,
 		'',
 	];
